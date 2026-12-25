@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
-import PDFVisualDiff
+@testable import PDFVisualDiff
 import Testing
 
 struct DiffArtifactsTests {
@@ -65,6 +65,35 @@ struct DiffArtifactsTests {
         // Outside it D = 0: 128 and 255.
         #expect(try pngPixel(signed, x: 100, y: 100) == [128, 128, 128])
         #expect(try pngPixel(absolute, x: 100, y: 100) == [255, 255, 255])
+    }
+
+    @Test("an artifact that cannot be written is named", arguments: DiffArtifacts.fileNames)
+    func artifactBlockedByDirectory(name: String) throws {
+        let verification = try squareDiff()
+        let dir = newDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        // A folder that is not empty cannot be replaced by a file.
+        let blocked = dir.appendingPathComponent(name, isDirectory: true)
+        try FileManager.default.createDirectory(at: blocked.appendingPathComponent("x"), withIntermediateDirectories: true)
+        let error = #expect(throws: PDFVisualDiffError.self) {
+            try DiffArtifacts.write(diff: verification.diff, checks: verification.report.checks, to: dir)
+        }
+        guard case let .artifactWriteFailed(path, _) = try #require(error) else {
+            Issue.record("expected artifactWriteFailed, got \(String(describing: error))")
+            return
+        }
+        #expect(path == dir.appendingPathComponent(name).path)
+    }
+
+    @Test("a report that JSON cannot hold is an encoding failure")
+    func unencodableReport() throws {
+        let dir = newDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let region = PreservedRegionResult(index: 0, left: .infinity, top: 0, right: 1, bottom: 1,
+                                           changedPixels: 0, uncheckedPixels: 0)
+        #expect(throws: PDFVisualDiffError.artifactEncodingFailed("report.json")) {
+            try DiffArtifacts.write(diff: squareDiff().diff, preserved: [region], to: dir)
+        }
     }
 
     @Test("writing into a path that is a file fails with an error naming it")

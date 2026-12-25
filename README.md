@@ -45,6 +45,10 @@ D and a sub-pixel size difference does not show in D at all.
 top-left origin) for workflows that redo most of a page but must keep some
 regions identical. A rectangle reaching outside the compared area cannot
 pass (`uncheckedPixels`), and one with a non-finite coordinate is refused.
+A right or bottom edge at most 0.005 bp (`pageEdgeSlack`) past the page edge is
+taken as the page edge, so a page size printed to two decimals (595.28 for
+595.2756) can be typed back. The left and top edges have no slack: a rectangle
+starting at x = −0.004 fails.
 
 `PageGeometry` defines A4 as 210 × 297 mm (595.2756 × 841.8898 bp, not the
 rounded 595 × 842), classifies sizes as exact A4, near A4 (within 1.5 bp) or
@@ -69,6 +73,12 @@ symbolic link of the same name is replaced, never written through.
 - Resolution is limited to 2400 dpi and one bitmap to 100 million pixels; a
   verification holds three renders and D, about 15 bytes per pixel, and
   writing the artifacts adds about 12 more while they are encoded.
+- CoreGraphics' anti-aliasing depends on the bitmap's height, so pages of
+  different heights that are to be compared are drawn on one canvas: pass
+  `PageRaster.canvasHeight(heights:dpi:)` of all of them to each `render`.
+- `PageRaster.page(url:index:)` returns a page without its document, and a
+  `CGPDFPage` does not keep its document alive. To hold on to a page, open the
+  `CGPDFDocument` yourself and keep it (`withExtendedLifetime`).
 - Results are only meaningful within one renderer; this package always uses CoreGraphics.
 
 ## License

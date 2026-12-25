@@ -64,7 +64,8 @@ public struct PageRaster: Equatable, Sendable {
     }
 
     public static func render(url: URL, pageIndex: Int = 0, dpi: Double = 144, canvasHeight: Int? = nil) throws -> PageRaster {
-        try render(page: page(url: url, index: pageIndex), dpi: dpi, canvasHeight: canvasHeight)
+        let (document, page) = try open(url, index: pageIndex)
+        return try withExtendedLifetime(document) { try render(page: page, dpi: dpi, canvasHeight: canvasHeight) }
     }
 
     /// The bitmap height that pages of these heights (in bp) share when they
@@ -86,8 +87,13 @@ public struct PageRaster: Equatable, Sendable {
         }.max() ?? 1
     }
 
-    /// Opens `url` and returns the page at the 0-based `index`.
+    /// Opens `url` and returns the page at the 0-based `index`. The page does
+    /// not keep its document alive.
     public static func page(url: URL, index: Int) throws -> CGPDFPage {
+        try open(url, index: index).page
+    }
+
+    private static func open(_ url: URL, index: Int) throws -> (document: CGPDFDocument, page: CGPDFPage) {
         guard let document = CGPDFDocument(url as CFURL) else {
             throw PDFVisualDiffError.unreadablePDF(url.path)
         }
@@ -95,7 +101,7 @@ public struct PageRaster: Equatable, Sendable {
         guard index >= 0, index < document.numberOfPages, let page = document.page(at: index + 1) else {
             throw PDFVisualDiffError.pageOutOfRange(index: index, pageCount: document.numberOfPages)
         }
-        return page
+        return (document, page)
     }
 
     /// `canvasHeight`, when larger than the page's own bitmap height, is the
